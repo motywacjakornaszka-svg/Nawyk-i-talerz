@@ -1,7 +1,7 @@
-/* Nawyki i Talerz 4.7 – Elastyczne nawyki + licznik kalorii Talerz w jednej aplikacji */
+/* Nawyki i Talerz 4.8 – Elastyczne nawyki + licznik kalorii Talerz w jednej aplikacji */
 (function () {
 "use strict";
-var VER = "4.7";
+var VER = "4.8";
 var KEY = "nawyki-v3", OLD = "nawyki-v2", KEYS = "nawyki-v3-klucze";
 var CATS = NAW.CATS, LV = NAW.LV, ST = NAW.ST, ET = NAW.ET, PROV = NAW.PROV;
 
@@ -1604,7 +1604,7 @@ function ust() {
     '<label class="sw" style="margin-top:8px"><input type="checkbox" data-f="drOn"' + (S.set.drOn ? " checked" : "") + '> 📔 Pamiętnik – gdy tego dnia nic jeszcze nie zapisałeś</label><div class="btns"><span class="note">Godzina:</span><input type="time" data-f="dr" value="' + esc(S.set.dr) + '"></div>' +
     '<div class="btns" style="margin-top:10px">' + (nok && npm === "granted" ? '<button class="sec sm" data-a="ntest">Testuj powiadomienie</button>' : "") + '<button class="sec sm" data-a="ics">📅 Dodaj do kalendarza (.ics)</button></div>' +
     '<div class="note" style="margin-top:6px">Powiadomienia z aplikacji przychodzą, gdy jest otwarta lub działa w tle. Najpewniejsze są przypomnienia w kalendarzu telefonu: plik .ics doda codzienne przypomnienia (bilans, serie, pamiętnik i nawyki z godziną), a po ich dotknięciu otworzysz aplikację i zobaczysz bilans. Godzinę przypomnienia nawyku ustawisz w Dziś → ✏️ Edytuj nawyki.</div></div>';
-  h += '<h3>↕️ Kolejność</h3><div class="card"><div class="note" style="margin-bottom:8px">Kafelki w Więcej i zakładki na dole przenosisz, przytrzymując je dłużej i przesuwając palcem.</div><button class="sec" data-a="ordreset"' + (S.set.tabOrd || S.set.tileOrd ? "" : " disabled") + ">↺ Przywróć domyślną kolejność</button></div>";
+  h += '<h3>↕️ Kolejność</h3><div class="card"><div class="note" style="margin-bottom:8px">Kafelki w Więcej, zakładki na dole i karty w Jedzeniu przenosisz, przytrzymując je dłużej i przesuwając palcem.</div><button class="sec" data-a="ordreset"' + (S.set.tabOrd || S.set.tileOrd || ((tzProf() || {}).cardOrd) ? "" : " disabled") + ">↺ Przywróć domyślną kolejność</button></div>";
   h += '<h3>🧩 Moduły</h3><div class="card">' + [["fast", "🌙 Post przerywany"], ["ryt", "⏰ Rytm dnia"], ["proj", "💡 Pomysły i projekty"]].map(function (x) { return '<label class="sw"><input type="checkbox" data-f="mod" value="' + x[0] + '"' + (on(x[0]) ? " checked" : "") + "> " + x[1] + "</label>"; }).join("") + '<div class="note">Wyłączone moduły znikają z menu Więcej i z rozmów z mentorem. Ich dane zostają – po włączeniu wszystko wróci.</div></div>';
   h += '<h3>Wygląd</h3><div class="card"><select data-f="theme"><option value="auto"' + (S.set.theme === "auto" ? " selected" : "") + '>Motyw systemowy</option><option value="light"' + (S.set.theme === "light" ? " selected" : "") + '>Jasny</option><option value="dark"' + (S.set.theme === "dark" ? " selected" : "") + ">Ciemny</option></select></div>";
   return h;
@@ -1660,8 +1660,8 @@ function fullBackup() {
   });
 }
 /* dane Jedzenia do kopii: profil i dni (bez kluczy API i dziennika AI) */
-function tzDump() { var o = {}; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^talerz:(profile|day-|look|theme)/.test(k)) o[k.slice(7)] = localStorage.getItem(k); } } catch (e) {} return o; }
-function tzRestore(o) { try { Object.keys(o).forEach(function (k) { if (/^(profile|day-\d{4}-\d\d-\d\d|look|theme)$/.test(k) && typeof o[k] === "string") localStorage.setItem("talerz:" + k, o[k]); }); } catch (e) { toast("⚠️ Nie udało się wczytać danych Jedzenia (brak miejsca)."); } tzReset(); }
+function tzDump() { var o = {}; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^talerz:(profile|day-|look|theme|cards)/.test(k)) o[k.slice(7)] = localStorage.getItem(k); } } catch (e) {} return o; }
+function tzRestore(o) { try { Object.keys(o).forEach(function (k) { if (/^(profile|day-\d{4}-\d\d-\d\d|look|theme|cards)$/.test(k) && typeof o[k] === "string") localStorage.setItem("talerz:" + k, o[k]); }); } catch (e) { toast("⚠️ Nie udało się wczytać danych Jedzenia (brak miejsca)."); } tzReset(); }
 function doImport(file) {
   var fr = new FileReader();
   fr.onload = function () {
@@ -1881,7 +1881,10 @@ document.addEventListener("click", function (ev) {
     case "rev": if (!hasAI()) { go("ust"); toast("Najpierw dodaj klucz API."); break; } doReview(); break;
     case "chats": { var ci = $("chatin"); if (ci && ci.value.trim()) { var v2 = ci.value, vv = CHATV; stopDict(); if (S.set.tts.mode === "always" || (S.set.tts.mode === "voice" && vv)) ttsUnlock(); chatSend(v2, { v: vv }); } break; }
     case "chatretry": chatAsk(); break;
-    case "ordreset": delete S.set.tabOrd; delete S.set.tileOrd; sv(); render(); toast("↺ Przywrócono domyślną kolejność"); break;
+    case "ordreset": delete S.set.tabOrd; delete S.set.tileOrd; sv();
+      try { var tpo = JSON.parse(localStorage.getItem("talerz:profile") || "null"); if (tpo && tpo.cardOrd) { delete tpo.cardOrd; localStorage.setItem("talerz:profile", JSON.stringify(tpo)); } localStorage.removeItem("talerz:cards"); } catch (e) {}
+      if (TZF && TZF.contentWindow) TZF.contentWindow.postMessage({ tz: "reload" }, location.origin);
+      render(); toast("↺ Przywrócono domyślną kolejność"); break;
     case "stradd": { var sx = NAW.STRX[+t.getAttribute("data-i")]; if (sx && !S.ex.r.some(function (e) { return e[0] === sx[0]; })) { S.ex.r.push(strCopy(sx)); sv(); toast("➕ Dodano: " + sx[0]); var sy = window.scrollY; render(); var sc = $("strcat"); if (sc) sc.open = true; window.scrollTo(0, sy); } break; }
     case "updnow": location.reload(); break;
     case "updchk": updCheckNow(); break;

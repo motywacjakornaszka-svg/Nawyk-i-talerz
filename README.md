@@ -16,6 +16,16 @@ Elastyczne nawyki (Mini / Plus / Elita, pamiętnik, cele, projekty, mentor AI) i
 - **Wspólne klucze AI** (Gemini i Claude): klucz dodany w jednym miejscu działa w obu częściach.
 - **Kopia zapasowa** (Więcej → Kopie i dane) zawiera także dane Jedzenia.
 
+## Nowości w 4.8: przesuwanie kart w Jedzeniu
+- **🌙 Przerwa nocna** jest teraz domyślnie pod **🍽️ Posiłkami**.
+- Wszystkie karty w Jedzeniu (Podsumowanie dnia, Jakość jedzenia, Płyny, Posiłki, Przerwa nocna, Seria i odznaki) można przesuwać:
+  - przytrzymaj tytuł albo puste miejsce karty przez ok. pół sekundy;
+  - karty zwiną się do samych tytułów, a wybrana uniesie się pod palcem;
+  - przesuń ją w nowe miejsce i puść.
+- Przyciski, pola i lista posiłków działają jak dotąd, a przewijanie niczego nie przestawia.
+- Kolejność zapisuje się w profilu Talerza, więc trafia też do kopii zapasowej.
+- Domyślną kolejność przywrócisz linkiem „Przywróć domyślną” pod kartami albo w Ustawieniach → ↕️ Kolejność.
+
 ## Nowości w 4.7: własna kolejność kafelków i zakładek
 - **Przytrzymaj** kafelek w Więcej albo zakładkę na dolnym pasku przez ok. pół sekundy. Element uniesie się (krótka wibracja). Przesuń go palcem w nowe miejsce i puść.
 - Zwykłe dotknięcie dalej otwiera kafelek lub zakładkę, a przewijanie niczego nie przestawia.

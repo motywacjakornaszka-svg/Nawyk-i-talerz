@@ -370,6 +370,18 @@
   .fbar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.6;text-decoration:none}
   .tbtn{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;cursor:pointer}
   .tinp{font:inherit;font-size:13px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+  /* ---------- 4.8: przestawianie kart (przytrzymaj i przesuń) ---------- */
+  #tab-today > .card[data-k]{-webkit-touch-callout:none}
+  #tab-today.reorder{-webkit-user-select:none;user-select:none}
+  #tab-today.reorder > .card[data-k]{display:block!important;padding:14px 16px;margin-bottom:10px;border-style:dashed;box-shadow:none;cursor:grabbing}
+  #tab-today.reorder > .card[data-k] > *{display:none!important}
+  #tab-today.reorder > .card[data-k]::before{content:"⠿   " attr(data-title);font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tab-today.reorder > .card[data-k].hidden{display:block!important}
+  #tab-today.reorder > .card.cdrag{opacity:.3}
+  #tab-today.reorder > :not(.card){display:none!important}
+  .cghost{position:fixed;z-index:300;pointer-events:none;background:var(--card);border:1.5px solid var(--accent);border-radius:var(--radius);padding:14px 16px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.22);transform:scale(1.03)}
+  .cardhint{text-align:center;margin:2px 8px 18px}
+  .cardhint a{color:var(--accent)}
   /* ---------- tryb osadzony: zakładka „Jedzenie” w Nawykach ---------- */
   html.embed .wrap{padding:10px 14px 96px}
   html.embed header.top{margin-bottom:8px}
@@ -407,7 +419,7 @@
     <div id="calcWarn" class="notice warn hidden"></div>
 
     <!-- kalorie -->
-    <div class="card">
+    <div class="card" data-k="sum" data-title="🔥 Podsumowanie dnia">
       <div class="hero">
         <div class="ring">
           <svg width="148" height="148" viewBox="0 0 148 148">
@@ -436,17 +448,14 @@
     </div>
 
     <!-- jakość dnia -->
-    <div class="card quality" id="qualityCard">
+    <div class="card quality" id="qualityCard" data-k="quality" data-title="🥦 Jakość jedzenia">
       <div class="q" id="qVeg"><div class="qi">🥦</div><div class="qv"><b></b><span></span></div><div class="bar"><i></i></div></div>
       <div class="q" id="qSugar"><div class="qi">🍬</div><div class="qv"><b></b><span></span></div><div class="bar"><i></i></div></div>
       <div class="q" id="qDrink"><div class="qi">💧</div><div class="qv"><b></b><span></span></div><div class="bar"><i></i></div></div>
     </div>
 
-    <!-- przerwa nocna (post) -->
-    <div class="card hidden" id="fastCard"></div>
-
     <!-- płyny -->
-    <div class="card" id="waterCard">
+    <div class="card" id="waterCard" data-k="water" data-title="💧 Płyny">
       <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">💧 Płyny</h2><button class="iconbtn" id="wUndo" title="Cofnij ostatni" aria-label="Cofnij ostatni napój">↶</button></div>
       <div class="water-top" style="margin-top:8px">
         <div class="glass" aria-hidden="true"><div class="fill" id="wFill" style="height:0"></div></div>
@@ -468,14 +477,17 @@
     </div>
 
     <!-- posiłki -->
-    <div class="card">
+    <div class="card" data-k="meals" data-title="🍽️ Posiłki">
       <h2>🍽️ Posiłki</h2>
       <div id="meals"></div>
       <div id="noMeals" class="muted small">📷 ＋</div>
     </div>
 
+    <!-- przerwa nocna (post) -->
+    <div class="card hidden" id="fastCard" data-k="fast" data-title="🌙 Przerwa nocna"></div>
+
     <!-- motywacja -->
-    <div class="card" id="motivation">
+    <div class="card" id="motivation" data-k="motiv" data-title="🏆 Seria i odznaki">
       <div class="streak">
         <div class="flame" id="mvFlame">🔥</div>
         <div style="flex:1">
@@ -493,6 +505,7 @@
       <div class="tip" id="mvTip"></div>
       <div class="badges" id="mvBadges"></div>
     </div>
+    <div class="small muted cardhint" id="cardHint">↕️ Przytrzymaj dłużej puste miejsce lub tytuł karty i przesuń, aby zmienić kolejność kart. <a href="#" id="cardReset">Przywróć domyślną</a></div>
   </section>
 
   <!-- ================= HISTORIA ================= -->
@@ -690,7 +703,7 @@
 <div class="toast" id="toast"></div>
 <script>
 (() => {
-  const APP_VERSION = '17 · 4.6';
+  const APP_VERSION = '17 · 4.8';
   // ---------- narzędzia ----------
   const $ = id => document.getElementById(id);
   const r0 = n => Math.round(Number(n) || 0);
@@ -2330,6 +2343,66 @@ Jeśli opis nie dotyczy jedzenia: {"meal_name":"","items":[],"confidence":"niska
     $('mvBadges').innerHTML = B.map(([i,n,on]) => `<span class="badge ${on ? '' : 'off'}" title="${n}">${i} ${n}</span>`).join('');
   }
 
+  // ---------- KOLEJNOŚĆ KART NA EKRANIE DZIŚ (przytrzymaj i przesuń) ----------
+  const CARD_DEF = ['sum', 'quality', 'water', 'meals', 'fast', 'motiv'];
+  function cardOrd(){
+    let o = profile && profile.cardOrd;
+    if (!o) { try { o = JSON.parse(localStorage.getItem('talerz:cards') || 'null'); } catch {} }
+    return Array.isArray(o) ? o : CARD_DEF;
+  }
+  function applyCardOrder(){
+    const sec = $('tab-today'); if (!sec) return;
+    const ord = cardOrd(), ix = k => { const i = ord.indexOf(k); return i < 0 ? 100 + CARD_DEF.indexOf(k) : i; };
+    [...sec.querySelectorAll(':scope > .card[data-k]')].sort((a, b) => ix(a.dataset.k) - ix(b.dataset.k)).forEach(c => sec.appendChild(c));
+    const hint = $('cardHint'); if (hint) sec.appendChild(hint);
+  }
+  async function saveCardOrder(ids){
+    if (profile) { if (ids) profile.cardOrd = ids; else delete profile.cardOrd; await save('profile', profile); }
+    try { if (ids) localStorage.setItem('talerz:cards', JSON.stringify(ids)); else localStorage.removeItem('talerz:cards'); } catch {}
+  }
+  let CDRG = null, cdragEnd = 0;
+  (function setupCardDrag(){
+    const sec = $('tab-today'); if (!sec) return;
+    sec.addEventListener('pointerdown', ev => {
+      const card = ev.target.closest('#tab-today > .card[data-k]'); if (!card || CDRG) return;
+      if ((ev.pointerType === 'mouse' && ev.button !== 0) || ev.target.closest('input,button,a,select,textarea,label,[role="radio"],[contenteditable]')) return;
+      const sx = ev.clientX, sy = ev.clientY, pid = ev.pointerId, timer = setTimeout(start, 500);
+      const pre = e => { if (e.pointerId === pid && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) stop0(); };
+      const up0 = e => { if (e.pointerId === pid) stop0(); };
+      function stop0(){ clearTimeout(timer); document.removeEventListener('pointermove', pre); document.removeEventListener('pointerup', up0); document.removeEventListener('pointercancel', up0); }
+      document.addEventListener('pointermove', pre); document.addEventListener('pointerup', up0); document.addEventListener('pointercancel', up0);
+      function start(){
+        stop0(); try { navigator.vibrate && navigator.vibrate(30); } catch {} try { getSelection().removeAllRanges(); } catch {}
+        sec.classList.add('reorder'); card.classList.add('cdrag');
+        const r = card.getBoundingClientRect(); window.scrollBy(0, r.top + r.height / 2 - sy); // zwinięta karta pod palcem
+        const r2 = card.getBoundingClientRect(), g = document.createElement('div');
+        g.className = 'cghost'; g.textContent = '⠿   ' + card.dataset.title; g.style.width = r2.width + 'px'; g.style.left = r2.left + 'px'; g.style.top = (sy - r2.height / 2) + 'px';
+        document.body.appendChild(g); CDRG = { card, pid, g, h: r2.height };
+        document.addEventListener('pointermove', mv); document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+      }
+      function mv(e){
+        if (!CDRG || e.pointerId !== CDRG.pid) return;
+        CDRG.g.style.top = (e.clientY - CDRG.h / 2) + 'px';
+        const cards = [...sec.querySelectorAll(':scope > .card[data-k]')];
+        const over = cards.find(c => { if (c === CDRG.card) return false; const q = c.getBoundingClientRect(); return e.clientY >= q.top && e.clientY <= q.bottom; });
+        if (over) { if (cards.indexOf(CDRG.card) < cards.indexOf(over)) over.after(CDRG.card); else over.before(CDRG.card); }
+        if (e.clientY < 70) window.scrollBy(0, -12); else if (e.clientY > innerHeight - 70) window.scrollBy(0, 12);
+      }
+      function end(e){
+        if (!CDRG || e.pointerId !== CDRG.pid) return;
+        document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', end); document.removeEventListener('pointercancel', end);
+        const c = CDRG.card, ids = [...sec.querySelectorAll(':scope > .card[data-k]')].map(x => x.dataset.k);
+        CDRG.g.remove(); c.classList.remove('cdrag'); sec.classList.remove('reorder'); CDRG = null; cdragEnd = Date.now();
+        saveCardOrder(ids); toast('✓ Nowa kolejność kart');
+        if (!c.classList.contains('hidden')) c.scrollIntoView({ block:'center' });
+      }
+    });
+    document.addEventListener('touchmove', e => { if (CDRG) e.preventDefault(); }, { passive:false });
+    document.addEventListener('click', e => { if (Date.now() - cdragEnd < 450) { e.preventDefault(); e.stopPropagation(); } }, true);
+    document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#tab-today > .card[data-k]')) e.preventDefault(); });
+    $('cardReset').onclick = async e => { e.preventDefault(); await saveCardOrder(null); applyCardOrder(); toast('↺ Domyślna kolejność kart'); };
+  })();
+
   // ---------- tryb osadzony (zakładka „Jedzenie” w Nawykach) ----------
   const EMBED = document.documentElement.classList.contains('embed');
   if (EMBED) {
@@ -2344,7 +2417,7 @@ Jeśli opis nie dotyczy jedzenia: {"meal_name":"","items":[],"confidence":"niska
       if (m.tz === 'kroki') { showTab('today'); if (dayKey !== todayKey()) await loadDay(todayKey()); setTimeout(() => { const el = $('steps'); if (el) { el.scrollIntoView({ behavior:'smooth', block:'center' }); el.focus({ preventScroll:true }); } }, 150); }
       if (m.tz === 'tab' && ['today','history','profile'].includes(m.tab)) showTab(m.tab);
       if (m.tz === 'theme') applyTheme(m.v || 'auto');
-      if (m.tz === 'reload') { profile = await store.get('profile'); await loadDay(dayKey); }
+      if (m.tz === 'reload') { profile = await store.get('profile'); await loadDay(dayKey); applyCardOrder(); }
       if (m.tz === 'back') {
         const open = ['sheetBg','drinkSheetBg'].find(id => $(id) && $(id).classList.contains('open'));
         if (open === 'sheetBg') closeSheet(); else if (open) $(open).classList.remove('open');
@@ -2357,6 +2430,7 @@ Jeśli opis nie dotyczy jedzenia: {"meal_name":"","items":[],"confidence":"niska
   $('appVer').textContent = APP_VERSION;
   (async () => {
     try { profile = await store.get('profile'); } catch { profile = null; }
+    applyCardOrder();
     await loadDay(todayKey());
     $('loading').classList.add('hidden');
     showTab(profile ? 'today' : 'profile');
