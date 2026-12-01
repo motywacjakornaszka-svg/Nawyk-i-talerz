@@ -701,9 +701,10 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<script src="pamiec.js"></script>
 <script>
 (() => {
-  const APP_VERSION = '17 · 4.8';
+  const APP_VERSION = '17 · 4.9';
   // ---------- narzędzia ----------
   const $ = id => document.getElementById(id);
   const r0 = n => Math.round(Number(n) || 0);
@@ -716,18 +717,35 @@
   const parseKey = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d); };
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  let toastT;
-  function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('on'), 2400); }
+  let toastT, toastLock = 0;
+  // ważne ostrzeżenie (np. pełna pamięć) nie jest zasłaniane przez zwykły komunikat w ciągu kilku sekund
+  function toast(msg, lock){
+    if (!lock && Date.now() < toastLock) return;
+    const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT);
+    if (lock) toastLock = Date.now() + 4500;
+    toastT = setTimeout(()=>t.classList.remove('on'), lock ? 4500 : 2400);
+  }
 
   // ---------- dane (tylko na tym urządzeniu) ----------
+  // miniatury zdjęć posiłków leżą w IndexedDB (pamiec.js), w localStorage tylko odnośnik – limit ok. 5 MB nie zapcha się zdjęciami
+  const PAM = window.PAM || null;
+  const hyd = v => PAM && v ? PAM.hydrate(v).catch(() => v) : Promise.resolve(v);
+  const thSrc = m => (PAM ? PAM.src(m) : m && m.thumb) || null;
   const store = {
-    async get(k){ try { return JSON.parse(localStorage.getItem('talerz:'+k)); } catch { return null; } },
-    async days(){ const out=[]; try { for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k.startsWith('talerz:day-')) out.push(JSON.parse(localStorage.getItem(k))); } } catch {} return out.filter(Boolean); }
+    async get(k){ let v = null; try { v = JSON.parse(localStorage.getItem('talerz:'+k)); } catch { return null; } return hyd(v); },
+    async days(){ const out=[]; try { for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k.startsWith('talerz:day-')) out.push(JSON.parse(localStorage.getItem(k))); } } catch {} return Promise.all(out.filter(Boolean).map(hyd)); }
   };
   async function save(k, v){
-    try { localStorage.setItem('talerz:'+k, JSON.stringify(v)); }
-    catch (e) { toast('⚠️ Brak miejsca – zrób kopię danych'); }
+    const js = () => PAM ? PAM.pack(v) : JSON.stringify(v);
+    let ok = false;
+    try { localStorage.setItem('talerz:'+k, js()); ok = true; }
+    catch (e) {
+      // pełna pamięć: przenieś zdjęcia i stare kopie do IndexedDB, potem zapisz jeszcze raz
+      if (PAM) { try { await PAM.relief(); localStorage.setItem('talerz:'+k, js()); ok = true; toast('🧹 Zwolniłem miejsce – zapisano'); } catch {} }
+      if (!ok) toast('⚠️ Nie zapisano – pamięć pełna. Zajrzyj do Więcej → Kopie i dane → Pamięć', true);
+    }
     try { if (window.parent !== window) parent.postMessage({ tzChanged: k }, location.origin); } catch {}
+    return ok;
   }
 
   let profile = null, dayKey = todayKey(), day = null;
@@ -984,7 +1002,7 @@
     $('noMeals').classList.toggle('hidden', day.meals.length > 0 || ds.kcal > 0);
     day.meals.slice().sort((a,b)=> (a.time||'').localeCompare(b.time||'')).forEach(m => {
       const el = document.createElement('div'); el.className = 'meal';
-      const img = m.thumb ? Object.assign(document.createElement('img'), {src:m.thumb, alt:''}) : Object.assign(document.createElement('div'), {className:'ph', textContent:'🍽️'});
+      const ts = thSrc(m), img = ts ? Object.assign(document.createElement('img'), {src:ts, alt:''}) : Object.assign(document.createElement('div'), {className:'ph', textContent:'🍽️'});
       const info = document.createElement('div'); info.className = 'info';
       const sc = mealScore(m);
       const nm = document.createElement('div'); nm.className = 'name'; nm.innerHTML = (sc ? dot(sc) : '') + esc(m.name || 'Posiłek');
@@ -1276,7 +1294,7 @@
   // ---------- ULUBIONE I CZĘSTE POSIŁKI (szybkie dodawanie) ----------
   function normName(s){ return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
   function isFav(m){ return (profile && profile.fav || []).some(f => normName(f.name) === normName(m.name)); }
-  function mealCopy(m){ return { name:m.name || 'Posiłek', kcal:+m.kcal || 0, p:+m.p || 0, c:+m.c || 0, f:+m.f || 0, items:JSON.parse(JSON.stringify(m.items || [])), thumb:m.thumb || null }; }
+  function mealCopy(m){ return { name:m.name || 'Posiłek', kcal:+m.kcal || 0, p:+m.p || 0, c:+m.c || 0, f:+m.f || 0, items:JSON.parse(JSON.stringify(m.items || [])), thumb:thSrc(m), tid:m.tid }; }
   async function toggleFav(m){
     if (!profile) { showTab('profile'); toast('Najpierw uzupełnij profil'); return; }
     const L = profile.fav = profile.fav || [], i = L.findIndex(f => normName(f.name) === normName(m.name));
@@ -1306,7 +1324,7 @@
     const box = $('qList'); box.innerHTML = '';
     list.forEach(({ m, fav }) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'qi';
-      const im = m.thumb ? Object.assign(document.createElement('img'), { src:m.thumb, alt:'' }) : Object.assign(document.createElement('span'), { className:'ph', textContent:'🍽️' });
+      const ts = thSrc(m), im = ts ? Object.assign(document.createElement('img'), { src:ts, alt:'' }) : Object.assign(document.createElement('span'), { className:'ph', textContent:'🍽️' });
       const tx = document.createElement('span');
       tx.innerHTML = `<b>${fav ? '⭐ ' : ''}${esc(m.name || 'Posiłek')}</b><small>${fmt((+m.kcal || 0) * qMult)} kcal · B ${r0((+m.p || 0) * qMult)} g</small>`;
       b.append(im, tx); b.onclick = () => quickAdd(m);
@@ -1319,7 +1337,7 @@
   async function quickAdd(m){
     const k = qMult, c = mealCopy(m), now = new Date();
     const meal = { id:uid(), time:`${pad(now.getHours())}:${pad(now.getMinutes())}`, name:c.name,
-      kcal:r0(c.kcal * k), p:r1(c.p * k), c:r1(c.c * k), f:r1(c.f * k), thumb:c.thumb,
+      kcal:r0(c.kcal * k), p:r1(c.p * k), c:r1(c.c * k), f:r1(c.f * k), thumb:c.thumb, tid:c.tid,
       items:c.items.map(x => Object.assign({}, x, { grams:r0((+x.grams || 0) * k), kcal:r0((+x.kcal || 0) * k), p:r1((+x.p || 0) * k), c:r1((+x.c || 0) * k), f:r1((+x.f || 0) * k), sug:r1((+x.sug || 0) * k) })) };
     day.meals.push(meal);
     await saveDay(); closeSheet(); renderToday();
@@ -2429,6 +2447,7 @@ Jeśli opis nie dotyczy jedzenia: {"meal_name":"","items":[],"confidence":"niska
   // ---------- START ----------
   $('appVer').textContent = APP_VERSION;
   (async () => {
+    if (PAM) { try { await PAM.ready(); } catch {} }
     try { profile = await store.get('profile'); } catch { profile = null; }
     applyCardOrder();
     await loadDay(todayKey());

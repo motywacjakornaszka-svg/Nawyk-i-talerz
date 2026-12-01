@@ -1,7 +1,7 @@
 /* Nawyki i Talerz 4.8 – Elastyczne nawyki + licznik kalorii Talerz w jednej aplikacji */
 (function () {
 "use strict";
-var VER = "4.8";
+var VER = "4.9";
 var KEY = "nawyki-v3", OLD = "nawyki-v2", KEYS = "nawyki-v3-klucze";
 var CATS = NAW.CATS, LV = NAW.LV, ST = NAW.ST, ET = NAW.ET, PROV = NAW.PROV;
 
@@ -68,11 +68,19 @@ function migrate(p) {
 }
 S = migrate(S);
 var H = S.h;
-function sv() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("⚠️ Brak miejsca w pamięci – zrób kopię i usuń stare zdjęcia."); } }
+/* zapis; gdy localStorage (ok. 5 MB na cały adres) jest pełny, PAM przenosi zdjęcia posiłków i stare kopie do IndexedDB i zapisuje jeszcze raz */
+function sv(again) {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); if (again) toast("🧹 Zwolniłem miejsce – zapisano.", 2600); }
+  catch (e) {
+    if (again || !window.PAM) toast("⚠️ Pamięć aplikacji pełna – zajrzyj do Więcej → Kopie i dane → Pamięć.", 4000);
+    else if (!sv.w) { sv.w = 1; PAM.relief().catch(function () { return 0; }).then(function () { sv.w = 0; sv(true); }); }
+  }
+}
 sv();
 var K = {}; try { K = JSON.parse(localStorage.getItem(KEYS) || "{}"); } catch (e) {}
 function svK() { try { localStorage.setItem(KEYS, JSON.stringify(K)); } catch (e) {} }
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+setTimeout(function () { if (window.PAM) PAM.relief(true).catch(function () {}); }, 2500);
 
 /* ---------- media (zdjęcia, nagrania) w IndexedDB ---------- */
 var MDB = {
@@ -1642,37 +1650,81 @@ function lockSheet() {
 }
 function checkOld() { if (!LK) return Promise.resolve(true); var o = $("lp0"); return hashPw(o ? o.value : "", LK.s).then(function (h) { return h === LK.h; }); }
 function dane() {
-  var h = '<div class="card"><b>💾 Kopia zapasowa</b><div class="note" style="margin:4px 0 10px">Kopia obejmuje nawyki, pamiętnik, cele, projekty oraz dane Jedzenia. ' + (S.bk ? "Ostatnia kopia: " + new Date(S.bk).toLocaleString("pl-PL") : "Nie masz jeszcze kopii w tej wersji.") + ' Zapisz plik w bezpiecznym miejscu (Dysk Google, e-mail do siebie).</div><div class="btns"><button class="pri" data-a="jx">💾 Kopia (bez zdjęć)</button><button class="sec" data-a="jxf">📦 Pełna kopia ze zdjęciami i nagraniami</button></div></div>';
-  h += '<div class="card"><b>📥 Wczytaj kopię</b><div class="note" style="margin:4px 0 10px">Działa z kopiami Nawyków (wersje 2, 3 i 4). Kopia z wersji 4 zawiera też dane Jedzenia (profil, posiłki, płyny, waga). Kopię samego Talerza wczytasz w Jedzenie → Profil. Wczytanie zastępuje obecne dane – przed tym aplikacja sama zapisuje kopię bieżącego stanu.</div><button class="sec" data-a="imp">📥 Wybierz plik kopii</button>' + (localStorage.getItem(KEY + "-przed-importem") ? '<button class="lnk" data-a="undoimp" style="margin-left:8px">Cofnij ostatni import</button>' : "") + "</div>";
-  h += '<div class="card"><b>📦 Pamięć</b><div class="note" id="stor">Sprawdzam…</div></div>';
+  var h = '<div class="card"><b>💾 Kopia zapasowa</b><div class="note" style="margin:4px 0 10px">Kopia obejmuje nawyki, pamiętnik, cele, projekty oraz dane Jedzenia. Zdjęcia z pamiętnika i zdjęcia posiłków są w pełnej kopii. ' + (S.bk ? "Ostatnia kopia: " + new Date(S.bk).toLocaleString("pl-PL") : "Nie masz jeszcze kopii w tej wersji.") + ' Zapisz plik w bezpiecznym miejscu (Dysk Google, e-mail do siebie).</div><div class="btns"><button class="pri" data-a="jx">💾 Kopia (bez zdjęć)</button><button class="sec" data-a="jxf">📦 Pełna kopia ze zdjęciami i nagraniami</button></div></div>';
+  h += '<div class="card"><b>📥 Wczytaj kopię</b><div class="note" style="margin:4px 0 10px">Działa z kopiami Nawyków (wersje 2, 3 i 4). Kopia z wersji 4 zawiera też dane Jedzenia (profil, posiłki, płyny, waga). Kopię samego Talerza wczytasz w Jedzenie → Profil. Wczytanie zastępuje obecne dane – przed tym aplikacja sama zapisuje kopię bieżącego stanu.</div><button class="sec" data-a="imp">📥 Wybierz plik kopii</button>' + (hasUndo() ? '<button class="lnk" data-a="undoimp" style="margin-left:8px">Cofnij ostatni import</button>' : "") + "</div>";
+  h += '<div class="card"><b>📦 Pamięć</b><div class="note" id="stor">Sprawdzam…</div><div id="pamls"></div></div>';
   h += '<div class="card"><b>🔄 Wersja aplikacji: ' + VER + '</b><div class="note" style="margin:4px 0 10px">Nowa wersja wczytuje się sama po otwarciu aplikacji. Gdyby telefon uparcie pokazywał starą, wczytaj ją od nowa – usuwa to tylko zapamiętane pliki programu, Twoje dane zostają.</div><div class="btns"><button class="sec" data-a="updchk">🔄 Sprawdź aktualizację</button><button class="sec" data-a="updforce">🧹 Wczytaj od nowa</button></div></div>';
   h += '<div class="card"><b>⚠️ Strefa ostrożności</b><div class="note" style="margin:4px 0 10px">Usuwa punkty, notatki, pamiętnik, zdjęcia, posty, projekty i rozmowy. Nawyki, ćwiczenia, rytm dnia i hasła zostają.</div><button class="sec dng" data-a="reset">Wyczyść wszystkie postępy</button></div>';
+  setTimeout(pamPanel, 60);
   setTimeout(function () { var e = $("stor"); if (!e) return; var t = "Wpisów pamiętnika: " + S.j.length + " · dni z ocenami: " + Object.keys(S.l).length + " · projektów: " + S.pj.length + ". ";
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (x) { navigator.storage.persisted ? navigator.storage.persisted().then(function (p) { e.textContent = t + "Zajęte: " + (x.usage / 1048576).toFixed(1) + " MB. " + (p ? "Pamięć trwała włączona ✅ (przeglądarka nie usunie danych sama)." : "Pamięć nie jest oznaczona jako trwała – rób regularnie kopie."); }) : (e.textContent = t); }); else e.textContent = t; }, 50);
   return h;
+}
+/* co zajmuje szybką pamięć (localStorage, ok. 5 MB na cały adres) */
+function pamPanel() {
+  var box = $("pamls"); if (!box || !window.PAM) return;
+  var u = PAM.usage(), LIM = 5242880, kb = function (n) { return n >= 1048576 ? (n / 1048576).toFixed(2).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; };
+  var pc = Math.min(100, Math.round(u.tot / LIM * 100)), col = pc >= 90 ? "var(--red,#D9443B)" : pc >= 70 ? "var(--warn,#E0B320)" : "var(--ac,#1E9E5A)";
+  var row = function (t, n, x) { return n > 0 ? '<div class="pamr"><span>' + t + "</span><b>" + kb(n) + "</b></div>" + (x || "") : ""; };
+  var h = '<div class="pamh">Szybka pamięć przeglądarki: <b>' + kb(u.tot) + "</b> z ok. 5 MB (" + pc + "%)</div>";
+  h += '<div class="pambar"><i style="width:' + pc + "%;background:" + col + '"></i></div>';
+  h += row("📝 Nawyki, pamiętnik, rozmowy", u.naw);
+  h += row("🍽️ Jedzenie (dni, profil)", u.tz, u.img > 0 ? '<div class="note pamn">w tym zdjęcia posiłków jeszcze nieprzeniesione: ' + kb(u.img) + "</div>" : "");
+  h += row("🗄️ Kopie bezpieczeństwa", u.kop);
+  h += row("📜 Dzienniki zapytań AI", u.log);
+  h += row("🕰️ Dane starej aplikacji Nawyki (wersja 2)", u.old, u.old > 0 ? '<div class="note pamn">Jeśli już nie używasz starej aplikacji, przenieś je do archiwum – nic nie zginie.</div><button class="lnk" data-a="pamold">🗄️ Przenieś do archiwum</button>' : "");
+  if (u.inne > 0) {
+    h += row("🌐 Inne aplikacje pod tym adresem", u.inne, '<div class="note pamn">Wszystkie Twoje aplikacje na motywacjakornaszka-svg.github.io dzielą te same 5 MB. Największe wpisy: ' + u.other.slice(0, 4).map(function (x) { return esc(x[0].length > 28 ? x[0].slice(0, 27) + "…" : x[0]) + " (" + kb(x[1]) + ")"; }).join(", ") + ".</div>");
+  }
+  h += '<div class="note pamn" id="pamth"></div><button class="sec" data-a="pamfree" style="margin-top:8px">🧹 Zwolnij miejsce</button>';
+  box.innerHTML = h;
+  PAM.thumbCount().then(function (n) { var e = $("pamth"); if (e && n) e.textContent = "📷 Zdjęcia posiłków w dużej pamięci (IndexedDB): " + n + "."; });
 }
 function fullBackup() {
   toast("Przygotowuję pełną kopię…");
   var ids = []; S.j.forEach(function (e) { (e.media || []).forEach(function (m) { ids.push(m.id); }); });
   Promise.all(ids.map(function (id) { return MDB.get(id).then(function (b) { return b ? b2b64(b).then(function (x) { return [id, b.type, x]; }) : null; }); })).then(function (arr) {
     var o = JSON.parse(JSON.stringify(S)); o.media = arr.filter(Boolean); o.talerz = tzDump();
+    return (window.PAM ? PAM.dumpThumbs() : Promise.resolve({})).then(function (th) { if (Object.keys(th).length) o.tzThumbs = th; return o; });
+  }).then(function (o) {
     S.bk = Date.now(); sv(); dl("nawyki-talerz-pelna-kopia-" + key(new Date()) + ".json", JSON.stringify(o), "application/json"); render();
   });
 }
 /* dane Jedzenia do kopii: profil i dni (bez kluczy API i dziennika AI) */
+/* kopia stanu sprzed importu lub czyszczenia – w archiwum IndexedDB, żeby nie zajmowała localStorage */
+function keepCopy(js) {
+  var k = KEY + "-przed-importem";
+  function ls() { try { localStorage.setItem(k, js); } catch (e) {} }
+  if (!window.PAM) { ls(); return Promise.resolve(); }
+  return PAM.stash(k, js).then(function () { try { localStorage.removeItem(k); } catch (e) {} }, ls);
+}
+function hasUndo() { return !!localStorage.getItem(KEY + "-przed-importem") || !!(window.PAM && PAM.archived(KEY + "-przed-importem")); }
 function tzDump() { var o = {}; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^talerz:(profile|day-|look|theme|cards)/.test(k)) o[k.slice(7)] = localStorage.getItem(k); } } catch (e) {} return o; }
-function tzRestore(o) { try { Object.keys(o).forEach(function (k) { if (/^(profile|day-\d{4}-\d\d-\d\d|look|theme|cards)$/.test(k) && typeof o[k] === "string") localStorage.setItem("talerz:" + k, o[k]); }); } catch (e) { toast("⚠️ Nie udało się wczytać danych Jedzenia (brak miejsca)."); } tzReset(); }
+function tzRestore(o, th) {
+  var put = [], rec = [];
+  Object.keys(o).forEach(function (k) { if (/^(profile|day-\d{4}-\d\d-\d\d|look|theme|cards)$/.test(k) && typeof o[k] === "string") rec.push([k, o[k], window.PAM && /^(profile|day-)/.test(k) ? PAM.unthumb(o[k], put) : o[k]]); });
+  if (th && typeof th === "object") Object.keys(th).forEach(function (k) { if (typeof th[k] === "string") put.push([k, th[k]]); });
+  var p = window.PAM && put.length ? PAM.putThumbs(put).then(function () { return 2; }, function () { return 1; }) : Promise.resolve(2);
+  return p.then(function (w) {
+    var bad = 0;
+    rec.forEach(function (r) { try { localStorage.setItem("talerz:" + r[0], r[w]); } catch (e) { bad++; } });
+    if (bad) toast("⚠️ Nie udało się wczytać części danych Jedzenia (brak miejsca).", 4000);
+    tzReset();
+  });
+}
 function doImport(file) {
   var fr = new FileReader();
   fr.onload = function () {
     var p; try { p = JSON.parse(fr.result); if (!p || typeof p.l !== "object") throw 0; } catch (e) { toast("To nie jest poprawna kopia z aplikacji Nawyki."); return; }
     var nd = Object.keys(p.l).length, nn = Object.keys(p.n || {}).length;
     if (!confirm("Wczytać kopię? Zawiera " + nd + " dni z ocenami i " + nn + " notatek" + (p.j ? ", " + p.j.length + " wpisów pamiętnika" : "") + ".\nObecne dane zostaną zastąpione (zapiszę ich kopię).")) return;
-    try { localStorage.setItem(KEY + "-przed-importem", JSON.stringify(S)); } catch (e) {}
+    var keep = keepCopy(JSON.stringify(S));
     var media = p.media || []; delete p.media;
-    if (p.talerz) { tzRestore(p.talerz); delete p.talerz; }
-    Promise.all(media.map(function (m) { var bin = atob(m[2]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return MDB.put(m[0], new Blob([u], { type: m[1] })); })).then(function () {
-      p = migrate(p); p.set.welc = 1; localStorage.setItem(KEY, JSON.stringify(p)); location.reload();
+    var tzp = p.talerz ? tzRestore(p.talerz, p.tzThumbs) : Promise.resolve(); delete p.talerz; delete p.tzThumbs;
+    Promise.all([keep, tzp].concat(media.map(function (m) { var bin = atob(m[2]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return MDB.put(m[0], new Blob([u], { type: m[1] })); }))).then(function () {
+      p = migrate(p); p.set.welc = 1; var js = JSON.stringify(p);
+      try { localStorage.setItem(KEY, js); location.reload(); }
+      catch (e) { (window.PAM ? PAM.relief() : Promise.resolve()).then(function () { try { localStorage.setItem(KEY, js); location.reload(); } catch (e2) { toast("⚠️ Za mało miejsca, by wczytać kopię – zajrzyj do Kopie i dane → Pamięć.", 4000); } }); }
     });
   };
   fr.readAsText(file);
@@ -1956,9 +2008,18 @@ document.addEventListener("click", function (ev) {
     case "csv": csv(); break;
     case "jx": { S.bk = Date.now(); sv(); var oj = JSON.parse(JSON.stringify(S)); oj.talerz = tzDump(); dl("nawyki-talerz-kopia-" + key(new Date()) + ".json", JSON.stringify(oj), "application/json"); render(); break; }
     case "jxf": fullBackup(); break;
+    case "pamfree": if (!window.PAM) break; toast("Porządkuję pamięć…"); PAM.relief().then(function (n) { render(); toast(n > 1024 ? "🧹 Zwolniono " + (n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.round(n / 1024) + " KB") + " – nic nie zostało usunięte." : "Nie było czego przenosić."); }); break;
+    case "pamold": if (window.PAM && confirm("Przenieść dane starej aplikacji Nawyki (wersja 2) do archiwum?\n\nNowa aplikacja z nich nie korzysta. Stara aplikacja (jeśli jeszcze ją masz) otworzy się wtedy pusta.")) PAM.archive(["nawyki-v2"]).then(function (n) { render(); toast("🗄️ Przeniesiono " + Math.round(n / 1024) + " KB do archiwum."); }).catch(function () { toast("Nie udało się przenieść."); }); break;
     case "imp": $("imp").click(); break;
-    case "undoimp": if (confirm("Przywrócić stan sprzed ostatniego importu?")) { localStorage.setItem(KEY, localStorage.getItem(KEY + "-przed-importem")); localStorage.removeItem(KEY + "-przed-importem"); location.reload(); } break;
-    case "reset": { var w = prompt("To usunie wszystkie postępy, pamiętnik, zdjęcia, projekty i rozmowy.\nZrób najpierw kopię!\n\nWpisz USUŃ, aby potwierdzić:"); if (w && w.trim().toUpperCase() === "USUŃ") { try { localStorage.setItem(KEY + "-przed-importem", JSON.stringify(S)); } catch (e) {} S.l = {}; S.ro = {}; S.n = {}; S.j = []; S.pa = {}; S.hn = {}; S.fs = []; S.pj = []; S.mt = []; S.rev = []; S.fc = []; sv(); MDB.keys().then(function (ks) { ks.forEach(function (x) { MDB.del(x); }); }); render(); toast("Wyczyszczono."); } break; }
+    case "undoimp": if (confirm("Przywrócić stan sprzed ostatniego importu?")) {
+      var uk = KEY + "-przed-importem", ul = localStorage.getItem(uk);
+      (ul ? Promise.resolve(ul) : window.PAM ? PAM.fromArchive(uk) : Promise.resolve(null)).then(function (v) {
+        if (!v) { toast("Nie znalazłem kopii sprzed importu."); return; }
+        try { localStorage.setItem(KEY, v); } catch (e) { toast("⚠️ Za mało miejsca – najpierw Zwolnij miejsce w Pamięci.", 4000); return; }
+        localStorage.removeItem(uk); (window.PAM ? PAM.unarchive(uk) : Promise.resolve()).then(function () { location.reload(); });
+      }).catch(function () { toast("Nie udało się odczytać kopii."); });
+    } break;
+    case "reset": { var w = prompt("To usunie wszystkie postępy, pamiętnik, zdjęcia, projekty i rozmowy.\nZrób najpierw kopię!\n\nWpisz USUŃ, aby potwierdzić:"); if (w && w.trim().toUpperCase() === "USUŃ") { keepCopy(JSON.stringify(S)); S.l = {}; S.ro = {}; S.n = {}; S.j = []; S.pa = {}; S.hn = {}; S.fs = []; S.pj = []; S.mt = []; S.rev = []; S.fc = []; sv(); MDB.keys().then(function (ks) { ks.forEach(function (x) { MDB.del(x); }); }); render(); toast("Wyczyszczono."); } break; }
     /* ustawienia AI */
     case "ksave": { var nk = $("newkey"); if (nk && nk.value.trim()) addKey(nk.value); else toast("Najpierw wklej klucz w pole."); break; }
     case "kpaste": if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (x) { if (!(x || "").trim()) { toast("Schowek jest pusty – skopiuj najpierw klucz."); return; } addKey(x); }).catch(function () { toast("Brak dostępu do schowka – przytrzymaj pole, wybierz Wklej i dotknij Zapisz.", 5000); var nk = $("newkey"); if (nk) nk.focus(); }); else { toast("Przytrzymaj pole, wybierz Wklej i dotknij Zapisz."); } break;
@@ -1973,7 +2034,7 @@ document.addEventListener("click", function (ev) {
     case "unlock": tryUnlock(); break;
     case "lforgot": $("lock").innerHTML = '<div class="lockscr"><div class="lk"><h2>Nie pamiętasz hasła?</h2><p style="font-size:14px">Hasła nie da się odzyskać – tak działa ochrona. Możesz wyczyścić aplikację (blokadę i wszystkie dane na tym telefonie), a potem wczytać swoją kopię zapasową.</p><label class="note">Wpisz USUŃ, aby potwierdzić</label><input id="lwc" style="text-align:center"><button class="sec dng" data-a="lwipe" style="width:100%;margin-top:10px">Wyczyść aplikację</button><button class="lnk" data-a="lback" style="margin-top:12px">‹ Wróć do wpisywania hasła</button></div></div>'; break;
     case "lback": showLock(); break;
-    case "lwipe": { var wc = $("lwc"); if (!wc || wc.value.trim().toUpperCase() !== "USUŃ") { toast("Wpisz USUŃ, aby potwierdzić."); break; } [LOCKK, KEY, KEYS, KEY + "-przed-importem"].forEach(function (x) { localStorage.removeItem(x); }); try { indexedDB.deleteDatabase("nawyki-media"); } catch (e) {} location.reload(); break; }
+    case "lwipe": { var wc = $("lwc"); if (!wc || wc.value.trim().toUpperCase() !== "USUŃ") { toast("Wpisz USUŃ, aby potwierdzić."); break; } [LOCKK, KEY, KEYS, KEY + "-przed-importem", "nawyki-v3-archiwum"].forEach(function (x) { localStorage.removeItem(x); }); try { indexedDB.deleteDatabase("nawyki-media"); indexedDB.deleteDatabase("nawyki-archiwum"); } catch (e) {} location.reload(); break; }
   }
 });
 document.addEventListener("input", function (ev) {

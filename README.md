@@ -16,6 +16,18 @@ Elastyczne nawyki (Mini / Plus / Elita, pamiętnik, cele, projekty, mentor AI) i
 - **Wspólne klucze AI** (Gemini i Claude): klucz dodany w jednym miejscu działa w obu częściach.
 - **Kopia zapasowa** (Więcej → Kopie i dane) zawiera także dane Jedzenia.
 
+## Nowości w 4.9: koniec z „brakiem miejsca” przy zdjęciach posiłków
+- **Przyczyna:** przeglądarka daje szybkiej pamięci (localStorage) tylko ok. 5 MB na cały adres motywacjakornaszka-svg.github.io, wspólne dla wszystkich aplikacji pod tym adresem. Miniatury zdjęć posiłków były zapisywane w każdym dniu, więc z czasem zapełniły to miejsce.
+- **Miniatury posiłków** (też w ulubionych) są teraz w dużej pamięci przeglądarki (IndexedDB), a w zapisie dnia zostaje tylko odnośnik. Stare miniatury przenoszą się same przy pierwszym uruchomieniu.
+- **Kopie bezpieczeństwa** (sprzed importu i z przejścia z wersji 2) przenoszą się do archiwum w IndexedDB. Nic nie jest usuwane, a „Cofnij ostatni import” działa dalej.
+- **Gdy pamięć jest pełna przy zapisie**, aplikacja sama zwalnia miejsce i zapisuje jeszcze raz. Jeśli to nie wystarczy, pokazuje wyraźne ostrzeżenie „Nie zapisano – pamięć pełna”, którego nie zasłoni inny komunikat.
+- **Więcej → Kopie i dane → 📦 Pamięć** pokazuje:
+  - ile miejsca zajmują Nawyki, Jedzenie, kopie, dzienniki AI, dane starej aplikacji Nawyki (wersja 2) i inne aplikacje pod tym adresem;
+  - przycisk „🧹 Zwolnij miejsce”;
+  - przycisk przeniesienia danych wersji 2 do archiwum.
+- **Pełna kopia** zawiera też zdjęcia posiłków. Wczytanie kopii (także starszej, z miniaturami w środku) zapisuje je od razu do IndexedDB.
+- Nowy plik: `pamiec.js` – wgraj go razem z resztą.
+
 ## Nowości w 4.8: przesuwanie kart w Jedzeniu
 - **🌙 Przerwa nocna** jest teraz domyślnie pod **🍽️ Posiłkami**.
 - Wszystkie karty w Jedzeniu (Podsumowanie dnia, Jakość jedzenia, Płyny, Posiłki, Przerwa nocna, Seria i odznaki) można przesuwać:

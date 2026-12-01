@@ -246,3 +246,12 @@ svg.art.sm,.art.sm{width:104px;flex:none;border:1px solid var(--bd);border-radiu
 .tabghost{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:var(--ac);font-family:inherit}
 .tabghost i{font-style:normal;font-size:21px;line-height:1}
 .reordering .tile:not(.dragging),.reordering button:not(.dragging){transition:transform .15s}
+
+/* 4.9 – Pamięć */
+#pamls{margin-top:10px}
+.pamh{font-size:.9rem;margin-bottom:6px}
+.pambar{height:8px;border-radius:6px;background:var(--bd,rgba(0,0,0,.08));overflow:hidden;margin-bottom:8px}
+.pambar i{display:block;height:100%;border-radius:6px}
+.pamr{display:flex;justify-content:space-between;gap:10px;font-size:.88rem;padding:5px 0;border-top:1px solid var(--bd,rgba(0,0,0,.06))}
+.pamr b{white-space:nowrap}
+.pamn{font-size:.8rem;margin:2px 0 6px}
