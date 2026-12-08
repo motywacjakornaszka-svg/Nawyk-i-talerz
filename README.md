@@ -1,4 +1,4 @@
-# Nawyki i Talerz 4.7
+# Nawyki i Talerz 5.0
 
 Elastyczne nawyki (Mini / Plus / Elita, pamiętnik, cele, projekty, mentor AI) i Talerz (licznik kalorii ze zdjęć, płyny, kroki, waga) w jednej aplikacji.
 
@@ -15,6 +15,34 @@ Elastyczne nawyki (Mini / Plus / Elita, pamiętnik, cele, projekty, mentor AI) i
 - **Postęp**: karta „Jedzenie – ostatnie 7 dni” (dni w limicie, cel płynów, warzywa, kroki, zmiana wagi).
 - **Wspólne klucze AI** (Gemini i Claude): klucz dodany w jednym miejscu działa w obu częściach.
 - **Kopia zapasowa** (Więcej → Kopie i dane) zawiera także dane Jedzenia.
+
+## Nowości w 5.0: Jedzenie z nowościami z Talerzyka
+Zakładka 🍽️ Jedzenie (`talerz.html`) dostała wszystko, co powstało w publicznej aplikacji Talerzyk (talerzyk.radomskolastminute.pl, wersje 1.1–2.6). **Twoje dane zostają** – Jedzenie zapisuje je pod tymi samymi nazwami (`talerz:…`) i w tym samym układzie co dotąd, a nowe pola są tylko dopisywane.
+
+- **🛒 Kasa samoobsługowa – posiłek bez AI**:
+  - okno „Nowy posiłek” ma dwie części: **🤖 Z AI** (zdjęcie, mowa, opis słowami) i **🛒 Bez AI**;
+  - w części Bez AI wybierasz kategorię (pieczywo, warzywa, owoce, mięso, ryby, nabiał, zupy, dania…), a potem produkt;
+  - każde dotknięcie dodaje porcję, a przyciski „Dodaj kolejny produkt do posiłku” i „Zakończ posiłek” prowadzą dalej;
+  - jest też wyszukiwarka.
+- **📋 Lista ponad 200 polskich produktów i dań** (`produkty.js`):
+  - opis i mowa liczą się bez klucza AI, np. „2 jajka, kromka chleba z masłem”;
+  - gdy AI nie odpowie, Jedzenie samo policzy z listy.
+- **🎨 Około 120 własnych ikon produktów** (`ikony.js`), zgodnych z nazwami; działają też na starszych telefonach.
+- **🔑 Przewodnik „darmowy klucz Gemini w 2 minuty”.**
+- **💧 Napoje dodane w posiłku trafiają do Płynów.** Lista „Napoje dzisiaj” pozwala je usuwać.
+- **☕ Kawa nie liczy się do nawodnienia** – tak jak alkohol. Dotyczy to też nawyku ⚡ „Woda i płyny” i karty Jedzenia w Nawykach.
+- **🍽️ Lista posiłków**: pełne nazwy w dwóch liniach, a posiłek bez zdjęcia ma ikonę głównego produktu.
+- **🥕 Witaminy i minerały – 7 dni** (Historia):
+  - błonnik, witamina C, wapń, żelazo i B12 z oceną dobrze / średnio / za mało i podpowiedzią;
+  - ramka o witaminie D z liczbą porcji ryb w tygodniu.
+  - Wartości są w nowym pliku `skladniki.js`.
+- **🌈 Kolorowy talerz – 7 dni** (Historia): ile kolorów warzyw i owoców zjadłeś w tygodniu.
+- **⬆️ Wczytanie kopii z Talerzyka**: w Jedzenie → Profil → Kopia danych możesz wczytać plik kopii z publicznego Talerzyka. Przeniesie posiłki, płyny, wagę i profil.
+
+Bez zmian zostają: tryb zakładki w Nawykach, cel przerwy nocnej z nawyku „post”, wspólne klucze AI, kopie w Więcej → Kopie i dane oraz aktualizacje sterowane przez `VER` w `app.js`.
+Nie ma tu elementów publicznego Talerzyka: zakładki Poleć, strony startowej, filmu ani powitania.
+
+**Nowe pliki do wgrania:** `ikony.js`, `produkty.js`, `skladniki.js` (razem z nowymi `talerz.html`, `app.js`, `sw.js` i `README.md`).
 
 ## Nowości w 4.9: koniec z „brakiem miejsca” przy zdjęciach posiłków
 - **Przyczyna:** przeglądarka daje szybkiej pamięci (localStorage) tylko ok. 5 MB na cały adres motywacjakornaszka-svg.github.io, wspólne dla wszystkich aplikacji pod tym adresem. Miniatury zdjęć posiłków były zapisywane w każdym dniu, więc z czasem zapełniły to miejsce.

@@ -1,7 +1,7 @@
 /* Nawyki i Talerz 4.8 – Elastyczne nawyki + licznik kalorii Talerz w jednej aplikacji */
 (function () {
 "use strict";
-var VER = "4.9";
+var VER = "5.0";
 var KEY = "nawyki-v3", OLD = "nawyki-v2", KEYS = "nawyki-v3-klucze";
 var CATS = NAW.CATS, LV = NAW.LV, ST = NAW.ST, ET = NAW.ET, PROV = NAW.PROV;
 
@@ -137,8 +137,8 @@ function toWav(blob) {
 /* ---------- obliczenia nawyków ---------- */
 /* ---------- JEDZENIE: dane z Talerza (ten sam adres = ta sama pamięć przeglądarki) ---------- */
 /* Obliczenia odpowiadają funkcjom drinkStats/foodStats/totals/calc w talerz.html – przy zmianie tam, zmień też tu. */
-/* napój: [kcal/100 ml, cukier/100 ml, alkohol, sok 100%, słodki] */
-var TZ_DR = { kawa: [2, 0], mleko: [50, 0], sok: [45, 9, 0, 1], slodki: [42, 10.6, 0, 0, 1], nektar: [50, 11, 0, 0, 1], energ: [45, 11, 0, 0, 1], piwo: [43, 0, 1], wino: [83, 0, 1] };
+/* napój: [kcal/100 ml, cukier/100 ml, alkohol, sok 100%, słodki, nie nawadnia (kawa)] */
+var TZ_DR = { kawa: [2, 0, 0, 0, 0, 1], kawam: [25, 0, 0, 0, 0, 1], latte: [45, 0, 0, 0, 0, 1], mleko: [50, 0], sok: [45, 9, 0, 1], slodki: [42, 10.6, 0, 0, 1], nektar: [50, 11, 0, 0, 1], energ: [45, 11, 0, 0, 1], herbcuk: [16, 4], kakao: [80, 6], piwo: [43, 0, 1], wino: [83, 0, 1], wodka: [230, 0, 1] };
 var TZ_VEG = { warzywa: 1, owoce: 1, straczki: 1 };
 var TZC = {};
 function tzGet(k) { try { return JSON.parse(localStorage.getItem("talerz:" + k)); } catch (e) { return null; } }
@@ -156,7 +156,7 @@ function tz(k) {
     var ml = 0, dk = 0, ds = 0, sw = 0, jui = 0, alc = 0, kcal = 0, sug = 0, veg = 0, pr = 0, cb = 0, ft = 0, late = 0, ML = [], EM = [];
     (d.drinks || []).forEach(function (x) {
       var t = x.type || "woda", v = +x.ml || 0, c = cust[t], df = c ? [+c.kcal || 0, +c.sug || 0, c.alc ? 1 : 0, 0, !c.alc && +c.sug >= 2.5 ? 1 : 0] : (TZ_DR[t] || [0, 0]);
-      if (df[2]) alc += v; else ml += v; dk += df[0] * v / 100; ds += df[1] * v / 100; if (df[4]) sw += v; if (df[3]) jui += v;
+      if (df[2]) alc += v; else if (!df[5]) ml += v; dk += df[0] * v / 100; ds += df[1] * v / 100; if (df[4]) sw += v; if (df[3]) jui += v;
       if (df[0] * v / 100 >= 20 && hmM(x.t) != null) EM.push(hmM(x.t));
     });
     if (jui > 150) sw += jui - 150;
