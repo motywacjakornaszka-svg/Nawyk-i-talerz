@@ -1,4 +1,4 @@
-# Nawyki i Talerz 5.0
+# Nawyki i Talerz 5.1
 
 Elastyczne nawyki (Mini / Plus / Elita, pamiętnik, cele, projekty, mentor AI) i Talerz (licznik kalorii ze zdjęć, płyny, kroki, waga) w jednej aplikacji.
 
@@ -15,6 +15,21 @@ Elastyczne nawyki (Mini / Plus / Elita, pamiętnik, cele, projekty, mentor AI) i
 - **Postęp**: karta „Jedzenie – ostatnie 7 dni” (dni w limicie, cel płynów, warzywa, kroki, zmiana wagi).
 - **Wspólne klucze AI** (Gemini i Claude): klucz dodany w jednym miejscu działa w obu częściach.
 - **Kopia zapasowa** (Więcej → Kopie i dane) zawiera także dane Jedzenia.
+
+## Nowości w 5.1: zakładka 🌿 Plan i czytelniejsze okno posiłku
+- **Jedzenie – okno „Nowy posiłek”** (z Talerzyka 2.7): lista „🧾 Twój posiłek” (rozpoznane produkty, gramy, kcal, „Zakończ posiłek”) jest teraz **zaraz pod kafelkami „Z AI”**, nad sekcją „Bez AI”. Dane i zapisy bez zmian.
+- **Nowa zakładka 🌿 Plan** (na dole, przed „Więcej”), zrobiona na wzór pliku „Plan zdrowych nawyków” (materiały „Feynman o Ciele”):
+  - **Mój plan na dziś**: lista nawyków do odhaczania, filtry „Wszystkie / Do zrobienia / Wykonane”, usuwanie, własne nawyki (nazwa, kiedy, minuty, pora, cel) oraz 3 gotowe zestawy (Poranek pełen energii, Profil 50+/60+, Kręgosłup i spokojny sen);
+  - **Podsumowanie dnia**: wykonane / wszystkie, czas planu, seria pełnych dni z rzędu i pasek z celem 70–100%;
+  - **Filtr celu**: więcej energii, kręgosłup i stawy, lepszy sen, profil 50+/60+ (działa na plan i przewodnik);
+  - **Naturalny rytm dnia**: 6 pór (6:00–22:30) z krótką wskazówką i skokiem do pasujących nawyków;
+  - **Co robić / Czego unikać**: 5 kategorii, 31 nawyków („kiedy i jak długo”, dlaczego, źródło) i 15 kart „czego unikać → zamiast tego”, z wyszukiwarką;
+  - ramka „Kiedy dopasować nawyki z lekarzem?” i lista materiałów źródłowych.
+- **Dzień sam zaczyna się od czystej listy** – nie trzeba „kończyć dnia”. Odhaczenia są pamiętane według daty, więc seria pełnych dni liczy się automatycznie.
+- Zapis: `zp` w danych `nawyki-v3` (plan, odhaczenia, pełne dni) – wchodzi do **Kopie i dane** i do eksportu. Dotychczasowe dane (nawyki, pamiętnik, Jedzenie) zostają nietknięte.
+- Treści planu są w nowym pliku **`plan.js`** (`window.PLAN`). Zmiana treści = edycja tego pliku, potem podniesienie `VER` w `app.js` i `VERSION` w `sw.js`.
+- Dolny pasek ma teraz 7 zakładek (mniejsza czcionka na wąskich telefonach). Przy zapisanej wcześniej kolejności zakładek „Plan” ustawia się przed „Więcej”; kolejność można zmienić przytrzymaniem.
+- Zmienione pliki: `app.js`, `style.css`, `index.html`, `sw.js`, `talerz.html`, nowy `plan.js`, `README.md`.
 
 ## Nowości w 5.0: Jedzenie z nowościami z Talerzyka
 Zakładka 🍽️ Jedzenie (`talerz.html`) dostała wszystko, co powstało w publicznej aplikacji Talerzyk (talerzyk.radomskolastminute.pl, wersje 1.1–2.6). **Twoje dane zostają** – Jedzenie zapisuje je pod tymi samymi nazwami (`talerz:…`) i w tym samym układzie co dotąd, a nowe pola są tylko dopisywane.

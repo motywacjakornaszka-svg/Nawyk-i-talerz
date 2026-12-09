@@ -1,7 +1,7 @@
 /* Nawyki i Talerz 4.8 – Elastyczne nawyki + licznik kalorii Talerz w jednej aplikacji */
 (function () {
 "use strict";
-var VER = "5.0";
+var VER = "5.1";
 var KEY = "nawyki-v3", OLD = "nawyki-v2", KEYS = "nawyki-v3-klucze";
 var CATS = NAW.CATS, LV = NAW.LV, ST = NAW.ST, ET = NAW.ET, PROV = NAW.PROV;
 
@@ -63,6 +63,9 @@ function migrate(p) {
   if (s.share.t == null) s.share.t = 1;
   if (!s.dr) s.dr = "21:00"; if (s.drOn == null) s.drOn = 0;
   if (!s.col) s.col = {};
+  /* nowe w 5.1: zakładka Plan zdrowych nawyków */
+  var z = p.zp = p.zp && typeof p.zp === "object" ? p.zp : {};
+  z.items = z.items || []; z.done = z.done || {}; z.full = z.full || {};
   p.ver = 3;
   return p;
 }
@@ -367,12 +370,131 @@ function dayQs(k) {
 /* ---------- widok: stan UI ---------- */
 var tab = "dzis", off = 0, ed = false, edr = false, edy = false, edx = false, P = null, fired = {};
 var pq = "", ptag = "", plim = 20, pexp = {}, pview = "list", pfilt = "all", rg = 30, busy = "", lastRev = null;
-var TABS = [["dzis", "🏠", "Dziś"], ["jedz", "🍽️", "Jedzenie"], ["pam", "📔", "Pamiętnik"], ["post", "📈", "Postęp"], ["ment", "🧭", "Mentor"], ["wiecej", "☰", "Więcej"]];
+var TABS = [["dzis", "🏠", "Dziś"], ["jedz", "🍽️", "Jedzenie"], ["pam", "📔", "Pamiętnik"], ["post", "📈", "Postęp"], ["ment", "🧭", "Mentor"], ["plan", "🌿", "Plan"], ["wiecej", "☰", "Więcej"]];
 var SUBS = { diag: "🔧 Diagnostyka AI", proj: "💡 Pomysły i projekty", cele: "🎯 Cele", roz: "🤸 Rozruch", ryt: "⏰ Rytm dnia", fast: "🌙 Post przerywany", rap: "📊 Raport i eksport", ust: "⚙️ Ustawienia i AI", dane: "💾 Kopie i dane" };
 
 function qf(q) { var i = q.lastIndexOf(" — "); return i > 0 ? "„" + esc(q.slice(0, i)) + "” — " + esc(q.slice(i + 3)) : "„" + esc(q) + "”"; }
 function qt() { var a = S.q.length ? S.q : NAW.QD; return a[Math.floor(Date.now() / 864e5) % a.length]; }
 function micBtn(target) { return '<button class="mic" data-a="mic" data-t="' + target + '" aria-label="Dyktuj głosowo">🎤</button>'; }
+
+/* ---------- PLAN ZDROWYCH NAWYKÓW (zakładka „Plan”) ---------- */
+/* dane: plan.js (window.PLAN); zapis: S.zp = { items:[{id,src,t,w,m,c,p}], done:{data:[id]}, full:{data:1} } – wchodzi do kopii danych */
+var plPrio = "all", plStat = "all", plCat = "all", plQ = "", plSlot = 0;
+function PL() { return window.PLAN || { prio: {}, cats: [], rhythm: [], habits: [], avoid: [], presets: {}, safety: "", sources: [] }; }
+function plHab(id) { return PL().habits.filter(function (h) { return h.id === id; })[0]; }
+function plHas(hid) { return S.zp.items.some(function (i) { return i.src === hid; }); }
+function plDoneToday() { return S.zp.done[key(new Date())] || []; }
+function plIsDone(id) { return plDoneToday().indexOf(id) >= 0; }
+function plCatOf(id) { return PL().cats.filter(function (c) { return c.id === id; })[0] || { ico: "🌿", short: id, title: id }; }
+function plCatIx(id) { var a = PL().cats; for (var i = 0; i < a.length; i++) if (a[i].id === id) return i; return 99; }
+function plPrioOk(p) { return plPrio === "all" || (p || []).indexOf(plPrio) >= 0; }
+function plTxtOk(x) { return !plQ || norm([x.t, x.y, x.w, x.b, x.s].join(" ")).indexOf(plQ) >= 0; }
+function plFull(k) {
+  var it = S.zp.items, d = S.zp.done[k] || [];
+  return it.length > 0 && it.every(function (i) { return d.indexOf(i.id) >= 0; });
+}
+function plStreak() {
+  var n = 0, d = new Date(); d.setHours(12, 0, 0, 0);
+  if (!S.zp.full[key(d)]) d.setDate(d.getDate() - 1);
+  while (S.zp.full[key(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function plRe() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+function plTodo(n) { return n + " " + (n === 1 ? "nawyk" : n >= 2 && n <= 4 ? "nawyki" : "nawyków"); }
+function plToggle(id) {
+  var k = key(new Date()), d = S.zp.done[k] || [], i = d.indexOf(id);
+  if (i >= 0) d.splice(i, 1); else d.push(id);
+  if (d.length) S.zp.done[k] = d; else delete S.zp.done[k];
+  if (plFull(k)) S.zp.full[k] = 1; else delete S.zp.full[k];
+  sv(); plRe();
+  if (S.zp.full[k] && i < 0) toast("🎉 Cały plan na dziś wykonany!", 2600);
+}
+function plAddHab(hid) {
+  var h = plHab(hid); if (!h || plHas(hid)) return;
+  S.zp.items.push({ id: "src_" + h.id, src: h.id, t: h.t, w: h.w, m: h.m, c: h.c, p: h.p.slice() });
+}
+function plRemove(id) {
+  S.zp.items = S.zp.items.filter(function (i) { return i.id !== id; });
+  var k = key(new Date()), d = S.zp.done[k];
+  if (d) { d = d.filter(function (x) { return x !== id; }); if (d.length) S.zp.done[k] = d; else delete S.zp.done[k]; }
+  if (plFull(k)) S.zp.full[k] = 1; else delete S.zp.full[k];
+}
+function plBadges(p) { return (p || []).map(function (x) { return '<span class="badge">' + esc(PL().prio[x] || x) + "</span> "; }).join(""); }
+function plFilters() {
+  var P = PL(), h = '<div class="plfl"><span class="tag' + (plPrio === "all" ? " on" : "") + '" data-a="plpr" data-id="all">Wszystkie cele</span>';
+  Object.keys(P.prio).forEach(function (k) { h += '<span class="tag' + (plPrio === k ? " on" : "") + '" data-a="plpr" data-id="' + k + '">' + esc(P.prio[k]) + "</span>"; });
+  return h + "</div>";
+}
+function plKpi() {
+  var it = S.zp.items, tot = it.length, dn = it.filter(function (i) { return plIsDone(i.id); }).length;
+  var pct = tot ? Math.round(dn / tot * 100) : 0, min = it.reduce(function (a, i) { return a + (+i.m || 0); }, 0), st = plStreak();
+  var cap = !tot ? "Dodaj pierwsze nawyki z przewodnika lub z gotowego zestawu." : pct >= 70 ? "Świetnie! Jesteś w docelowej strefie dnia (70–100%)." : "Cel na dziś: odhaczyć co najmniej 70% planu.";
+  return '<div class="g3"><div class="st"><b>' + dn + " / " + tot + "</b><span>dziś · " + pct + '%</span></div><div class="st"><b>~' + min + ' min</b><span>planu na dzień</span></div><div class="st"><b>🔥 ' + st + '</b><span>pełne dni z rzędu</span></div></div>' +
+    '<div class="bar plbar" title="Docelowa strefa: 70–100% planu"><i style="width:' + pct + '%;' + (pct >= 70 && tot ? "" : "opacity:.7") + '"></i></div><div class="note" style="margin-bottom:12px">' + cap + (Object.keys(S.zp.full).length ? " Pełnych dni łącznie: " + Object.keys(S.zp.full).length + "." : "") + "</div>";
+}
+function plList() {
+  var P = PL(), it = S.zp.items.slice().sort(function (a, b) { return plCatIx(a.c) - plCatIx(b.c); });
+  if (!it.length) {
+    return '<div class="card hl"><b>Twój plan jest jeszcze pusty</b><p class="note" style="font-size:13px">Zacznij od gotowego zestawu (zmienisz go później) albo dodaj pojedyncze nawyki z przewodnika poniżej.</p>' +
+      Object.keys(P.presets).map(function (k) { var z = P.presets[k]; return '<button class="sec plpre" data-a="plpre" data-id="' + k + '"><b>' + esc(z.n) + "</b><small>" + esc(z.d) + " (" + plTodo(z.ids.length) + ")</small></button>"; }).join("") + "</div>";
+  }
+  var f = it.filter(function (i) {
+    var d = plIsDone(i.id);
+    return !(plStat === "todo" && d) && !(plStat === "done" && !d) && plPrioOk(i.p);
+  });
+  var h = '<div class="plfl">' + [["all", "Wszystkie"], ["todo", "Do zrobienia"], ["done", "Wykonane"]].map(function (x) { return '<span class="tag' + (plStat === x[0] ? " on" : "") + '" data-a="plst" data-id="' + x[0] + '">' + x[1] + "</span>"; }).join("") + "</div>";
+  if (!f.length) return h + '<div class="card"><b>Brak nawyków w tym filtrze</b><p class="note">Zmień filtr celu lub statusu, aby zobaczyć resztę planu.</p></div>';
+  h += '<div class="card">';
+  f.forEach(function (i) {
+    var d = plIsDone(i.id), c = plCatOf(i.c);
+    h += '<div class="row plrow' + (d ? " done" : "") + '"><button class="plck' + (d ? " on" : "") + '" data-a="pldone" data-id="' + esc(i.id) + '" aria-pressed="' + d + '" aria-label="' + (d ? "Odznacz: " : "Zaznacz jako wykonane: ") + esc(i.t) + '">' + (d ? "✓" : "") + '</button><div class="nm"><b>' + esc(i.t) + "</b><small>" + c.ico + " " + esc(c.short) + " · " + esc(i.w) + " (~" + (+i.m || 0) + " min)</small><div>" + (i.src ? "" : '<span class="badge">Własny</span> ') + plBadges(i.p) + '</div></div><button class="ib" data-a="plrm" data-id="' + esc(i.id) + '" aria-label="Usuń z planu: ' + esc(i.t) + '">✕</button></div>';
+  });
+  return h + "</div>";
+}
+function plRhythm() {
+  var P = PL(), r = P.rhythm[plSlot] || P.rhythm[0]; if (!r) return "";
+  var h = '<div class="plfl">' + P.rhythm.map(function (x, i) { return '<span class="tag' + (i === plSlot ? " on" : "") + '" data-a="plsl" data-id="' + i + '">' + esc(x.time) + "</span>"; }).join("") + "</div>";
+  return h + '<div class="card"><b>' + esc(r.time) + " — " + esc(r.name) + '</b><p style="margin:6px 0 10px;font-size:14px">' + esc(r.desc) + '</p><button class="sec sm" data-a="pljump" data-id="' + esc(r.cat) + '">Zobacz nawyki na tę porę ›</button></div>';
+}
+function plGuide() {
+  var P = PL(), h = "", n = 0;
+  P.cats.forEach(function (c) {
+    if (plCat !== "all" && plCat !== c.id) return;
+    var dos = P.habits.filter(function (x) { return x.c === c.id && plPrioOk(x.p) && plTxtOk(x); });
+    var avs = P.avoid.filter(function (x) { return x.c === c.id && plPrioOk(x.p) && plTxtOk(x); });
+    if (!dos.length && !avs.length) return;
+    n += dos.length + avs.length;
+    h += '<div class="plcat" id="plc-' + c.id + '"><h3>' + c.ico + " " + esc(c.title) + '</h3><div class="note" style="margin:-2px 0 8px">' + esc(c.sum) + "</div>";
+    dos.forEach(function (x) {
+      var inP = plHas(x.id);
+      h += '<div class="card plhab' + (inP ? " inplan" : "") + '"><div>' + plBadges(x.p) + "</div><b>" + esc(x.t) + '</b><div class="plw"><b>Kiedy i jak długo:</b> ' + esc(x.w) + '</div><p class="plwhy">' + esc(x.y) + '</p><div class="note">Źródło: ' + esc(x.s) + '</div><button class="' + (inP ? "sec" : "pri") + ' plbtn" data-a="pladd" data-id="' + x.id + '">' + (inP ? "✓ W Twoim planie (dotknij, aby usunąć)" : "➕ Dodaj do mojego planu") + "</button></div>";
+    });
+    avs.forEach(function (x) {
+      h += '<div class="card wn plavoid"><b>Czego unikać: ' + esc(x.t) + '</b><p class="plwhy">' + esc(x.y) + '</p><div class="plbetter"><b>Zamiast tego:</b> ' + esc(x.b) + "</div></div>";
+    });
+    h += "</div>";
+  });
+  return h || '<div class="card"><b>Nic nie pasuje do filtrów</b><p class="note">Zmień cel, kategorię lub szukane słowo – albo dotknij „Pokaż wszystko”.</p></div>';
+}
+function plan() {
+  var P = PL(); if (!P.habits.length) return '<div class="card wn"><b>Brak danych planu</b><p class="note">Nie wczytał się plik plan.js. Odśwież aplikację (Więcej → Sprawdź aktualizację).</p></div>';
+  var h = '<div class="note" style="margin:-2px 0 10px">Wybierz nawyki z przewodnika, dodaj je do planu i odhaczaj w ciągu dnia. Każdy dzień zaczyna się od czystej listy, a zapis jest w telefonie i w kopii danych.</div>';
+  h += plFilters() + plKpi();
+  h += "<h3>Mój plan na dziś</h3>" + plList();
+  h += '<div class="btns" style="margin:-4px 0 6px"><button class="sec sm" data-a="plnew">➕ Własny nawyk</button>' + (S.zp.items.length ? '<button class="sec sm dng" data-a="plclr">🗑 Wyczyść plan</button>' : "") + "</div>";
+  h += "<h3>Naturalny rytm dnia</h3>" + plRhythm();
+  h += '<h3 id="plguide">Co robić / Czego unikać</h3><div class="card"><input id="plq" data-nomic="1" type="search" placeholder="🔎 Szukaj: kawa, kolano, sen, woda, stres…" value="' + esc(plQ) + '">';
+  h += '<div class="plfl" style="margin:8px 0 0"><span class="tag' + (plCat === "all" ? " on" : "") + '" data-a="plcat" data-id="all">Wszystkie</span>' + P.cats.map(function (c) { return '<span class="tag' + (plCat === c.id ? " on" : "") + '" data-a="plcat" data-id="' + c.id + '">' + c.ico + " " + esc(c.short) + "</span>"; }).join("") + '</div><button class="lnk" data-a="plall" style="margin-top:6px">Pokaż wszystko (wyczyść filtry)</button></div>';
+  h += '<div id="plg">' + plGuide() + "</div>";
+  h += '<div class="card wn"><b>Kiedy dopasować nawyki z lekarzem?</b><p class="note" style="font-size:13px;margin:6px 0 0">' + esc(P.safety) + "</p></div>";
+  h += '<details class="card"><summary>Materiały źródłowe (kanał „Feynman o Ciele”)</summary><ul class="note" style="padding-left:18px;margin:8px 0 0">' + P.sources.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul></details>";
+  return h;
+}
+function plSheet() {
+  var P = PL();
+  openSheet("➕ Własny nawyk", '<label class="note">Co chcesz robić?</label><input id="plt" maxlength="90" placeholder="np. Krótki spacer po obiedzie"><div class="g2" style="margin:8px 0 0"><div><label class="note">Kiedy i jak długo?</label><input id="plw" maxlength="60" placeholder="np. Po obiedzie"></div><div><label class="note">Czas (minuty)</label><input id="plm" type="number" inputmode="numeric" min="1" max="180" value="10"></div></div>' +
+    '<div class="g2" style="margin:8px 0 0"><div><label class="note">Pora / kategoria</label><select id="plc">' + P.cats.map(function (c) { return '<option value="' + c.id + '">' + c.ico + " " + esc(c.short) + "</option>"; }).join("") + '</select></div><div><label class="note">Główny cel</label><select id="plp">' + Object.keys(P.prio).map(function (k) { return '<option value="' + k + '">' + esc(P.prio[k]) + "</option>"; }).join("") + '</select></div></div><div class="btns" style="margin-top:12px"><button class="pri" data-a="plsave">💾 Dodaj do planu</button></div>');
+}
 
 /* ---------- DZIŚ ---------- */
 function banners(k) {
@@ -1737,12 +1859,12 @@ function render() {
   tzShow(tab === "jedz");
   document.body.classList.toggle("mton", tab === "ment" || tab === "diag" || (tab === "roz" && !!P));
   var n = new Date(), hr = n.getHours(), sub = SUBS[tab];
-  $("gr").textContent = sub ? sub : tab === "pam" ? "📔 Pamiętnik" : tab === "post" ? "📈 Postęp" : tab === "ment" ? "🧭 Mentor" : tab === "jedz" ? "🍽️ Jedzenie" : tab === "wiecej" ? "Więcej" : hr < 12 ? "Dzień dobry!" : hr < 18 ? "Miłego dnia!" : "Dobry wieczór!";
+  $("gr").textContent = sub ? sub : tab === "pam" ? "📔 Pamiętnik" : tab === "post" ? "📈 Postęp" : tab === "ment" ? "🧭 Mentor" : tab === "plan" ? "🌿 Plan zdrowych nawyków" : tab === "jedz" ? "🍽️ Jedzenie" : tab === "wiecej" ? "Więcej" : hr < 12 ? "Dzień dobry!" : hr < 18 ? "Miłego dnia!" : "Dobry wieczór!";
   $("dt").innerHTML = sub ? '<button class="lnk" data-a="tab" data-id="wiecej" style="font-size:13px;padding:0">‹ Więcej</button>' : n.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" }) + " · 🔥 " + streak() + " · 📔 " + dStreak();
   var nt = sub ? "wiecej" : tab;
-  $("tabs").innerHTML = ordBy(TABS, S.set.tabOrd).map(function (t) { return '<button class="' + (nt === t[0] ? "on" : "") + '" data-a="tab" data-id="' + t[0] + '"><i>' + t[1] + "</i>" + t[2] + "</button>"; }).join("");
+  $("tabs").innerHTML = ordBy(TABS, tabOrd()).map(function (t) { return '<button class="' + (nt === t[0] ? "on" : "") + '" data-a="tab" data-id="' + t[0] + '"><i>' + t[1] + "</i>" + t[2] + "</button>"; }).join("");
   setupReorder($("tabs"), "button", function (ids) { S.set.tabOrd = ids; sv(); render(); toast("✓ Nowa kolejność zakładek", 1800); });
-  var V = { jedz: function () { return ""; }, dzis: dzis, pam: pam, post: post, ment: ment, wiecej: wiecej, proj: proj, cele: cele, roz: roz, ryt: ryt, fast: fast, rap: rap, ust: ust, dane: dane, diag: diag };
+  var V = { jedz: function () { return ""; }, plan: plan, dzis: dzis, pam: pam, post: post, ment: ment, wiecej: wiecej, proj: proj, cele: cele, roz: roz, ryt: ryt, fast: fast, rap: rap, ust: ust, dane: dane, diag: diag };
   $("v").innerHTML = (V[tab] || dzis)();
   if ($("tiles")) setupReorder($("tiles"), ".tile", function (ids) { S.set.tileOrd = ids; sv(); render(); toast("✓ Nowa kolejność kafelków", 1800); });
   var bb = $("back"); if (bb) bb.hidden = !(navD > 0);
@@ -1833,6 +1955,11 @@ function syncKeys() {
 /* ---------- PRZENOSZENIE PRZYTRZYMANIEM (kafelki i zakładki) ----------
    Przytrzymaj ok. pół sekundy – element „unosi się” (krótka wibracja), przesuń go palcem i puść. Kolejność zapisuje się w ustawieniach (także w kopii). */
 var DRG = null, dragEnd = 0;
+function tabOrd() {
+  var o = S.set.tabOrd; if (!o || !o.length) return o;
+  if (o.indexOf("plan") < 0) { o = o.slice(); var i = o.indexOf("wiecej"); if (i < 0) o.push("plan"); else o.splice(i, 0, "plan"); }
+  return o;
+}
 function ordBy(list, ord) {
   if (!ord || !ord.length) return list;
   var ix = {}; ord.forEach(function (id, i) { ix[id] = i; });
@@ -1883,6 +2010,23 @@ document.addEventListener("click", function (ev) {
   if (a === "ovl") { if (ev.target === t) closeSheet(); return; }
   switch (a) {
     case "tab": closeSheet(true); go(id); break;
+    case "plpr": plPrio = id; plRe(); break;
+    case "plst": plStat = id; plRe(); break;
+    case "plcat": plCat = id; plRe(); break;
+    case "plsl": plSlot = +id || 0; plRe(); break;
+    case "plall": plPrio = "all"; plCat = "all"; plQ = ""; plRe(); break;
+    case "pljump": plCat = id; plQ = ""; render(); { var plg = $("plguide"); if (plg) plg.scrollIntoView({ behavior: "smooth", block: "start" }); } break;
+    case "pladd": if (plHas(id)) plRemove("src_" + id); else plAddHab(id); sv(); plRe(); break;
+    case "pldone": plToggle(id); break;
+    case "plrm": plRemove(id); sv(); plRe(); break;
+    case "plpre": { var plz = PL().presets[id]; if (plz) { plz.ids.forEach(plAddHab); sv(); plRe(); toast("✓ Dodano zestaw: " + plz.n, 2400); } break; }
+    case "plnew": plSheet(); break;
+    case "plsave": {
+      var plt = $("plt").value.trim(); if (!plt) { toast("✍️ Wpisz nazwę nawyku"); break; }
+      S.zp.items.push({ id: uid("c"), src: "", t: plt, w: $("plw").value.trim() || "w ciągu dnia", m: Math.max(1, Math.min(180, +$("plm").value || 10)), c: $("plc").value, p: [$("plp").value] });
+      sv(); closeSheet(true); plRe(); toast("＋ " + plt, 2200); break;
+    }
+    case "plclr": if (confirm("Wyczyścić cały plan? Historia pełnych dni zostanie.")) { var plk = key(new Date()); S.zp.items = []; delete S.zp.done[plk]; delete S.zp.full[plk]; sv(); plRe(); } break;
     case "back": closeSheet(true); goBack(); break;
     case "pd": off++; render(); break;
     case "nd": if (off > 0) off--; render(); break;
@@ -2039,6 +2183,7 @@ document.addEventListener("click", function (ev) {
 });
 document.addEventListener("input", function (ev) {
   var t = ev.target, f = t.getAttribute("data-f");
+  if (t.id === "plq") { plQ = norm(t.value); var plgb = $("plg"); if (plgb) plgb.innerHTML = plGuide(); return; }
   if (t.id === "pq") { pq = t.value; plim = 20; $("plist").innerHTML = pamList(); hydrate(); return; }
   if (f === "n") { var k = t.getAttribute("data-k"); if (t.value.trim()) S.n[k] = t.value; else delete S.n[k]; sv(); return; }
   if (f === "pa") { var k2 = t.getAttribute("data-k"), p = S.pa[k2] || { a: ["", "", ""] }; if (!p.q) p.q = dayQs(k2).slice(); p.a[+t.getAttribute("data-i")] = t.value; S.pa[k2] = p; sv(); return; }

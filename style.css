@@ -255,3 +255,23 @@ svg.art.sm,.art.sm{width:104px;flex:none;border:1px solid var(--bd);border-radiu
 .pamr{display:flex;justify-content:space-between;gap:10px;font-size:.88rem;padding:5px 0;border-top:1px solid var(--bd,rgba(0,0,0,.06))}
 .pamr b{white-space:nowrap}
 .pamn{font-size:.8rem;margin:2px 0 6px}
+
+/* ---------- 5.1: zakładka Plan zdrowych nawyków ---------- */
+.plfl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.plfl .tag{margin:0;padding:6px 11px;font-size:13px}
+.plbar{height:10px;margin:0 0 6px}
+.plrow{align-items:flex-start}
+.plrow.done .nm>b{text-decoration:line-through;color:var(--mut)}
+.plck{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid var(--ac);background:var(--card);color:#fff;font-size:18px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.plck.on{background:var(--ac)}
+.plpre{display:block;width:100%;text-align:left;margin-top:8px}
+.plpre small{display:block;color:var(--mut);font-size:12px;margin-top:2px;font-weight:400}
+.plhab{margin-bottom:10px}
+.plhab.inplan{border-color:var(--ac);background:var(--ac2)}
+.plhab>b{display:block;font-size:16px;margin:4px 0}
+.plw{font-size:13px;margin:4px 0}
+.plwhy{font-size:14px;margin:6px 0}
+.plbtn{width:100%;margin-top:10px}
+.plavoid .plbetter{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid var(--bd);font-size:13px}
+.plcat{margin-bottom:6px}
+@media (max-width:400px){.bnav button{font-size:10px}.bnav button i{font-size:19px}}
